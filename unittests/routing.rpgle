@@ -30,6 +30,7 @@ dcl-pr test_regexRange end-pr;
 dcl-pr test_notDefinedSubresource end-pr;
 dcl-pr test_root end-pr;
 dcl-pr test_caseSensitivity end-pr;
+dcl-pr test_variantCharInResource end-pr;
 
 
 // PROUTING findRoute(PSLIST pRouts, PREQUEST pRequest);
@@ -69,6 +70,7 @@ dcl-c BRACKET_CLOSE u'005D';
 dcl-c CURLY_OPEN u'007B';
 dcl-c CURLY_CLOSE u'007D';
 dcl-c DOLLAR u'0024';
+dcl-c AT_SIGN u'0040';
      
 //
 // Test Procedures
@@ -171,6 +173,7 @@ dcl-proc setup export;
   il_addRoute(config : %paddr(routeTime) : IL_GET : REGEX_START + '/time' + DOLLAR);
   il_addRoute(config : %paddr(routeConfig) : IL_GET : REGEX_START + '/config/' + 
       BRACKET_OPEN + 'a-zA-Z0-9_' + BRACKET_CLOSE + CURLY_OPEN + '1,10' + CURLY_CLOSE + DOLLAR);
+  il_addRoute(config : %paddr(routeAt) : IL_GET : REGEX_START + '/' + AT_SIGN + 'me' + DOLLAR);
 end-proc;
 
 
@@ -196,6 +199,40 @@ dcl-proc routeDate;
   end-pi;
 
   il_responseWrite(response : %char(%date() : *EUR));
+end-proc;
+
+
+//
+// A character that is not invariant in the resource (@ is x'7C' in CCSID 37, x'80' in 277):
+// the route and the resource must be compared in the same CCSID.
+//
+dcl-proc test_variantCharInResource export;
+  dcl-s abnormallyEnded ind;
+  dcl-ds request likeds(il_request);
+  dcl-s matchingRoute pointer(*proc);
+  dcl-s httpMessage varchar(1000) ccsid(819);
+  dcl-ds routing likeds(routing_t) based(pRouting);
+
+  httpMessage = 'GET /' + AT_SIGN + 'me HTTP/1.1' + CRLF + 'Host: localhost' + CRLF + CRLF;
+  request = createRequest(httpMessage);
+
+  pRouting = findRoute(%addr(config) : %addr(request));
+  assert(pRouting <> *null : 'No end point found for /@me.');
+  matchingRoute = routing.servlet;
+  assert(matchingRoute = %paddr(routeAt) : 'Returned wrong end point.');
+
+  on-exit abnormallyEnded;
+    disposeRequest(request);
+end-proc;
+
+
+dcl-proc routeAt;
+  dcl-pi *n;
+    request  likeds(il_request);
+    response likeds(il_response);
+  end-pi;
+
+  il_responseWrite(response : 'at');
 end-proc;
 
 

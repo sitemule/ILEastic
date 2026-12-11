@@ -26,6 +26,15 @@ ILEASTIC_LIB like this:
 Note: It is assumed that the ASSERT service program of the unit testing
       framework is in the library list.
 
+With iRPGUnit 6 the copy book to include is TESTCASE (it pulls in the assertions;
+including ASSERT as well declares them twice). Point RUINCDIR at a folder where
+`assert.rpgle` is a stream file copy of the TESTCASE member of QINCLUDE, and
+have the iRPGUnit library in the library list (TESTCASE includes
+`qinclude,TYPES_H`):
+
+    make ROUTING BIN_LIB=ILEASTICUT ILEASTIC_LIB=ILEASTIC RU_LIB=RPGUNIT RUINCDIR=/home/me/irpgunit-include
+    RUCALLTST TSTPGM(ILEASTICUT/ROUTING)
+
 [iru]: https://irpgunit.sourceforge.net
 [ru]: https://rpgunit.sourceforge.net
 

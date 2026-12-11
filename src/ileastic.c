@@ -52,6 +52,7 @@
 #include "strUtil.h"
 #include "e2aa2e.h"
 #include "xlate.h"
+#include "xlate.h"
 #include "simpleList.h"
 #include "parms.h"
 #include "fcgi_stdio.h"
@@ -807,6 +808,30 @@ void runServletByRouting (PREQUEST pRequest, PRESPONSE pResponse, SERVLET servle
     }
 }
 
+/* --------------------------------------------------------------------------- *\
+    The routes are matched in CCSID 37: il_addRoute gets the pattern in 37 (the
+    prototype converts it) and compiles it in the POSIX locale (37). So the resource
+    goes from ASCII (1252) to 37 - byte for byte, so the match offsets are offsets in
+    the request's resource as well. It went through the 1252 to 277 table before:
+    a route with $ # @ ! [ ] { } | ^ ~ in it never matched a URL holding them.
+\* --------------------------------------------------------------------------- */
+static UCHAR x1252to37 [256];
+static pthread_once_t x1252to37once = PTHREAD_ONCE_INIT;
+static void x1252to37init (void)
+{
+    UCHAR all [256];
+    int i;
+    for (i = 0; i < 256; i++) all[i] = i;
+    XlateBuf (x1252to37 , all , 256 , 1252 , 37);
+}
+static void resource2route (PUCHAR out, PUCHAR in, LONG len)
+{
+    pthread_once (&x1252to37once , x1252to37init);
+    for (; len > 0; len--) {
+        *(out++) = x1252to37[*(in++)];
+    }
+}
+/* --------------------------------------------------------------------------- */
 PROUTING findRoute(PCONFIG pConfig, PREQUEST pRequest) {
     PROUTING matchingRouting = NULL;
     PSLIST pRouts;
@@ -822,9 +847,9 @@ PROUTING findRoute(PCONFIG pConfig, PREQUEST pRequest) {
     pRouts = pConfig->router;
     pRequest->pRouting = NULL;
     
-    // get the ebcdic version of the resource
+    // the resource in CCSID 37, as the routes are compiled (the headers are in ASCII)
     l_resource = memAlloc(pRequest->resource.Length +1);
-    mema2e(l_resource ,  pRequest->resource.String , pRequest->resource.Length); // The headers are in ASCII
+    resource2route(l_resource ,  pRequest->resource.String , pRequest->resource.Length);
     l_resource[pRequest->resource.Length] = '\0';  // Need it as a string
 
     // Terminate at parameters ( if any)
